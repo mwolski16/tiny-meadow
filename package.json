@@ -3,6 +3,9 @@
   "private": true,
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "build": "node build.js"
+    "build": "node build.js",
+    "bench": "node bench/sim.bench.js 1000 5000 10000",
+    "bench:fps": "node bench/chrome.js \"await fpsBench(10000)\"",
+    "visual-diff": "node bench/visual-diff.js"
   }
 }

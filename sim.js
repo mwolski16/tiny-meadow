@@ -119,6 +119,45 @@ function create(opts = {}) {
   let byId = new Map(S.ents.map(e => [e.id, e]));
   let counts = {}, adults = {}, targeted = new Map(), hiders = new Map();
   let meadowRate = 0, tankRate = 0, calm = 0;
+  // Per-tick spatial indexes, rebuilt by census(). Searches must give exactly the
+  // answer a full pass over S.ents would. S.ents is always in ascending id order and
+  // a full pass keeps the first strictly-closer match, so among equal distances the
+  // lowest id wins; every grid search below applies that same tie-break.
+  // Bushes and mushrooms never move, so their grids persist across ticks and are
+  // rebuilt only when one dies, the meadow is resized, or the counts disagree.
+  let gridPad = 16, deadThisTick = false, staticDirty = true, indexed = false;
+  const bushList = [], shroomList = [];
+  // Sparse types get bigger cells. 'hunter' holds every fox that is hunting or has
+  // started to this tick: a fox only starts hunting during its own update, which
+  // files it then, so this index holds every fox a full scan could find hunting.
+  const CELLS = { bunny: 48, fox: 160, hunter: 160, bush: 64, shroom: 64 };
+  const MOVES = { bunny: true, fox: true, hunter: true };
+  const grids = { bunny: new Map(), fox: new Map(), hunter: new Map(), bush: new Map(), shroom: new Map() };
+  const hunterFiled = new Set();
+  // Fastest anything moves: a fleeing bunbun (2× speed) or a fox chasing at night.
+  const MAX_SPEED = Math.max(...Object.values(TRAITS.bunny).map(t => 36 * t.speed * 2), ...Object.values(TRAITS.fox).map(t => 30 * t.speed * 2.3 * 1.1));
+  const bushBox = { x0: 0, x1: 0, y0: 0, y1: 0 };
+  const cellKey = (cx, cy) => (cx + 1024) * 8192 + (cy + 1024);
+  function gridAdd(e, type = e.type) {
+    const g = grids[type]; if (!g) return;
+    const C = CELLS[type], cx = Math.floor(e.x / C), cy = Math.floor(e.y / C), k = cellKey(cx, cy), a = g.get(k);
+    if (a) a.push(e); else g.set(k, [e]);
+    if (type === 'fox' && e.state === 'hunt') fileHunter(e);
+    if (type === 'bush') {
+      if (cx < bushBox.x0) bushBox.x0 = cx; if (cx > bushBox.x1) bushBox.x1 = cx;
+      if (cy < bushBox.y0) bushBox.y0 = cy; if (cy > bushBox.y1) bushBox.y1 = cy;
+    }
+  }
+  // Cell range covering radius r around (x, y). Creatures that move may have left the
+  // cell they were filed under at the start of the tick; gridPad covers that drift.
+  function cellRange(type, x, y, r) {
+    const R = r + (MOVES[type] ? gridPad : 0), C = CELLS[type];
+    return [Math.floor((x - R) / C), Math.floor((x + R) / C), Math.floor((y - R) / C), Math.floor((y + R) / C)];
+  }
+  // True only when (dx, dy) is certainly farther than r. The margin dwarfs rounding
+  // error, so anything it lets through still gets the exact Math.hypot comparison.
+  const surelyBeyond = (dx, dy, r) => dx * dx + dy * dy > r * r * (1 + 1e-9);
+  function fileHunter(e) { if (!hunterFiled.has(e)) { hunterFiled.add(e); gridAdd(e, 'hunter'); } }
 
   // ---------- rng & helpers ----------
   function rng() {
@@ -193,6 +232,8 @@ function create(opts = {}) {
     if (type === 'fox') e.color = pick(FOX_COLORS);
     if (type === 'bee') e.alt = 24;
     S.ents.push(e); byId.set(e.id, e);
+    if (type === 'bush' || type === 'shroom') { if (!staticDirty) { (type === 'bush' ? bushList : shroomList).push(e); gridAdd(e); } }
+    else if (indexed) gridAdd(e);
     return e;
   }
   function freeSpot() {
@@ -205,15 +246,55 @@ function create(opts = {}) {
     }
     return best;
   }
-  function nearest(e, pred, maxD = 1e9) {
+  /**
+   * Nearest creature of `type` within maxD that passes pred (same answer as a full scan).
+   * Searches rings of cells outward. A creature filed k rings out is at least
+   * (k-1)*cell - pad away, so once that exceeds the best distance so far, stop.
+   */
+  function nearest(type, e, pred, maxD) {
+    const g = grids[type], C = CELLS[type], pad = MOVES[type] ? gridPad : 0;
+    const cx0 = Math.floor(e.x / C), cy0 = Math.floor(e.y / C), maxK = Math.ceil((maxD + pad) / C) + 1;
     let best = null, bd = maxD;
-    for (const o of S.ents) { if (o === e || o.dead || !pred(o)) continue; const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < bd) { bd = d; best = o; } }
+    const ex = e.x, ey = e.y;
+    for (let k = 0; k <= maxK; k++) {
+      if ((k - 1) * C - pad > bd) break;
+      // The cells of ring k: whole top and bottom rows, then the left and right columns between them.
+      const side = 2 * k + 1, cells = k === 0 ? 1 : side * 2 + (side - 2) * 2;
+      for (let j = 0; j < cells; j++) {
+        let cx, cy;
+        if (k === 0) { cx = cx0; cy = cy0; }
+        else if (j < side * 2) { cx = cx0 - k + (j >> 1); cy = j & 1 ? cy0 + k : cy0 - k; }
+        else { const i = j - side * 2; cx = i & 1 ? cx0 + k : cx0 - k; cy = cy0 - k + 1 + (i >> 1); }
+        const a = g.get(cellKey(cx, cy)); if (!a) continue;
+        for (let n = 0; n < a.length; n++) {
+          const o = a[n];
+          if (o === e || o.dead) continue;
+          const dx = o.x - ex, dy = o.y - ey;
+          if (surelyBeyond(dx, dy, bd) || !pred(o)) continue;
+          const d = Math.hypot(dx, dy);
+          if (d < bd || (d === bd && best && o.id < best.id)) { bd = d; best = o; }
+        }
+      }
+    }
     return best;
   }
-  function neighbours(e, type, r) {
+  function bunnyNeighbours(e, r) {
+    const g = grids.bunny, [x0, x1, y0, y1] = cellRange('bunny', e.x, e.y, r);
     let n = 0;
-    for (const o of S.ents) if (o !== e && o.type === type && !o.dead && Math.abs(o.x - e.x) < r && Math.hypot(o.x - e.x, o.y - e.y) < r) n++;
+    for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) {
+      const a = g.get(cellKey(cx, cy));
+      if (a) for (const o of a) if (o !== e && !o.dead && Math.abs(o.x - e.x) < r && Math.hypot(o.x - e.x, o.y - e.y) < r) n++;
+    }
     return n;
+  }
+  /** Calls fn for each creature of a static type (bush, shroom) closer than r to p. */
+  function eachNear(type, p, r, fn) {
+    const g = grids[type], [x0, x1, y0, y1] = cellRange(type, p.x, p.y, r);
+    for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) {
+      const a = g.get(cellKey(cx, cy));
+      if (a) for (const o of a) if (Math.hypot(o.x - p.x, o.y - p.y) < r && fn(o) === true) return true;
+    }
+    return false;
   }
   function moveTo(e, tx, ty, sp, dt) {
     const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
@@ -228,7 +309,7 @@ function create(opts = {}) {
 
   function kill(e, why, killer) {
     if (e.dead) return;
-    e.dead = true; S.deaths++; S.deathBy[why] = (S.deathBy[why] || 0) + 1;
+    e.dead = true; deadThisTick = true; S.deaths++; S.deathBy[why] = (S.deathBy[why] || 0) + 1;
     fx('ghost', e.x, e.y - 10);
     if (S.flowers.length < 60) S.flowers.push({ x: e.x, y: e.y, t: 0, life: 120, hue: pick([330, 50, 280, 200, 0]) });
     const L = DEF[e.type].label;
@@ -241,12 +322,24 @@ function create(opts = {}) {
   function census() {
     counts = { bush: 0, bunny: 0, bee: 0, shroom: 0, fox: 0 }; adults = { bunny: 0, fox: 0 };
     targeted.clear(); hiders.clear();
+    for (const t of ['bunny', 'fox', 'hunter']) for (const a of grids[t].values()) a.length = 0;
+    hunterFiled.clear();
+    indexed = true;
     for (const e of S.ents) {
       counts[e.type]++;
+      if (MOVES[e.type]) gridAdd(e);
       if (e.age != null && isAdult(e) && !isElder(e)) adults[e.type] = (adults[e.type] || 0) + 1;
       if (e.tgt && e.state === 'seek') targeted.set(e.tgt, (targeted.get(e.tgt) || 0) + 1);
       if (e.tgt && e.state === 'hide') hiders.set(e.tgt, (hiders.get(e.tgt) || 0) + 1);
     }
+    if (staticDirty || counts.bush !== bushList.length || counts.shroom !== shroomList.length) rebuildStatic();
+  }
+  function rebuildStatic() {
+    for (const t of ['bush', 'shroom']) for (const a of grids[t].values()) a.length = 0;
+    bushBox.x0 = bushBox.y0 = Infinity; bushBox.x1 = bushBox.y1 = -Infinity;
+    bushList.length = shroomList.length = 0;
+    for (const e of S.ents) if (e.type === 'bush' || e.type === 'shroom') { (e.type === 'bush' ? bushList : shroomList).push(e); gridAdd(e); }
+    staticDirty = false;
   }
   function lifeTick(e, dt, drain, starveLimit) {
     e.age += dt;
@@ -260,11 +353,25 @@ function create(opts = {}) {
     return true;
   }
   function findBush(e) {
+    // Score = distance + a crowding penalty, so score >= distance. Bushes in ring k of
+    // cells around the bunbun are at least (k-1)*CELL away; once that exceeds the best
+    // score, nothing farther out can win. Bushes never move, so no drift padding.
+    const g = grids.bush, CELL = CELLS.bush, cx0 = Math.floor(e.x / CELL), cy0 = Math.floor(e.y / CELL);
+    const maxK = Math.max(cx0 - bushBox.x0, bushBox.x1 - cx0, cy0 - bushBox.y0, bushBox.y1 - cy0);
     let best = null, bs = 1e9;
-    for (const b of S.ents) {
-      if (b.type !== 'bush' || b.berries < 1) continue;
-      const s = Math.hypot(b.x - e.x, b.y - e.y) + 60 * ((targeted.get(b.id) || 0) / Math.max(1, b.berries));
-      if (s < bs) { bs = s; best = b; }
+    const visit = (cx, cy) => {
+      const a = g.get(cellKey(cx, cy)); if (!a) return;
+      for (const b of a) {
+        if (b.berries < 1) continue;
+        const s = Math.hypot(b.x - e.x, b.y - e.y) + 60 * ((targeted.get(b.id) || 0) / Math.max(1, b.berries));
+        if (s < bs || (s === bs && best && b.id < best.id)) { bs = s; best = b; }
+      }
+    };
+    for (let k = 0; k <= maxK; k++) {
+      if ((k - 1) * CELL > bs) break;
+      if (k === 0) { visit(cx0, cy0); continue; }
+      for (let cx = cx0 - k; cx <= cx0 + k; cx++) { visit(cx, cy0 - k); visit(cx, cy0 + k); }
+      for (let cy = cy0 - k + 1; cy <= cy0 + k - 1; cy++) { visit(cx0 - k, cy); visit(cx0 + k, cy); }
     }
     return best;
   }
@@ -281,12 +388,12 @@ function create(opts = {}) {
     e.breedCd -= dt;
     const adult = isAdult(e), elder = isElder(e);
     const sp = 36 * T.speed * (adult ? 1 : 0.8) * (elder ? 0.75 : 1);
-    const fox = nearest(e, f => f.type === 'fox' && f.state === 'hunt', e.state === 'hide' ? 160 : 110);
+    const fox = nearest('hunter', e, f => f.state === 'hunt', e.state === 'hide' ? 160 : 110);
     if (fox && e.state !== 'flee' && e.state !== 'hide') { e.state = 'flee'; e.tgt = 0; emote(e, '❗', 1.2); }
     switch (e.state) {
       case 'flee': {
         let b = byId.get(e.tgt);
-        if (!b || b.dead || (hiders.get(b.id) || 0) >= 2) { b = nearest(e, o => o.type === 'bush' && (hiders.get(o.id) || 0) < 2, 130); e.tgt = b ? b.id : 0; }
+        if (!b || b.dead || (hiders.get(b.id) || 0) >= 2) { b = nearest('bush', e, o => (hiders.get(o.id) || 0) < 2, 130); e.tgt = b ? b.id : 0; }
         if (b) {
           const side = e.x < b.x ? -1 : 1;
           if (moveTo(e, b.x + side * b.r * 0.7, b.y - 2, sp * 2, dt)) {
@@ -310,7 +417,7 @@ function create(opts = {}) {
         e.moving = false; e.stateT -= dt;
         if (e.hunger < (e.trait === 'greedy' ? 0.65 : 0.55)) { e.state = 'seek'; e.tgt = 0; break; }
         if (trySleep(e, night, dt)) break;
-        if (adult && !elder && e.hunger > 0.7 && e.breedCd <= 0 && adults.bunny >= 2 && S.ents.length < CAP && rng() < dt * 0.2 * season().breed / (1 + 0.5 * neighbours(e, 'bunny', 45))) {
+        if (adult && !elder && e.hunger > 0.7 && e.breedCd <= 0 && adults.bunny >= 2 && S.ents.length < CAP && rng() < dt * 0.2 * season().breed / (1 + 0.5 * bunnyNeighbours(e, 45))) {
           e.hunger -= 0.3; e.breedCd = rand(45, 75); emote(e, '💞', 2);
           const kid = make('bunny', clamp(e.x + rand(-12, 12), M, W - M), clamp(e.y + rand(-6, 10), M + 20, H - M),
             { baby: true, color: rng() < 0.7 ? e.color : undefined, trait: rng() < 0.6 ? e.trait : undefined });
@@ -359,7 +466,13 @@ function create(opts = {}) {
     // Territory: other grown foxes nearby mean competition for food.
     const adult = isAdult(e), elder = isElder(e);
     let rivals = 0, rival = null;
-    if (adult) for (const o of S.ents) if (o !== e && o.type === 'fox' && !o.dead && isAdult(o) && Math.hypot(o.x - e.x, o.y - e.y) < 170) { rivals++; rival = o; }
+    if (adult) {
+      const [x0, x1, y0, y1] = cellRange('fox', e.x, e.y, 170);
+      for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) {
+        const a = grids.fox.get(cellKey(cx, cy)); if (!a) continue;
+        for (const o of a) if (o !== e && !o.dead && !surelyBeyond(o.x - e.x, o.y - e.y, 170) && isAdult(o) && Math.hypot(o.x - e.x, o.y - e.y) < 170) { rivals++; if (!rival || o.id > rival.id) rival = o; }
+      }
+    }
     const drain = 0.009 * T.drain * (S.up.den ? 0.7 : 1) * (e.state === 'sleep' ? 0.5 : 1) * (1 + 0.35 * rivals);
     if (!lifeTick(e, dt, drain, 30)) return;
     e.breedCd -= dt;
@@ -392,7 +505,7 @@ function create(opts = {}) {
         // A fox can only chase what it can see, so sparse bunbuns are hard to find.
         e.stateT -= dt;
         let prey = byId.get(e.tgt);
-        if (!prey || prey.dead || rng() < dt) { prey = nearest(e, o => o.type === 'bunny' && o.state !== 'hide', vision); e.tgt = prey ? prey.id : 0; }
+        if (!prey || prey.dead || rng() < dt) { prey = nearest('bunny', e, o => o.state !== 'hide', vision); e.tgt = prey ? prey.id : 0; }
         if (prey && prey.state === 'hide') { prey = null; e.tgt = 0; }
         if (e.stateT <= 0) { e.state = 'idle'; e.stateT = rand(3, 6); emote(e, pick(['😮‍💨', '😤']), 1.4); break; }
         if (!prey) { if (moveTo(e, e.tx, e.ty, sp * 1.3, dt)) wanderTarget(e, 200); break; } // prowl
@@ -415,7 +528,7 @@ function create(opts = {}) {
     e.alt += (altT - e.alt) * Math.min(1, dt * 3);
     switch (e.state) {
       case 'idle': case 'walk': {
-        const bushes = S.ents.filter(o => o.type === 'bush');
+        const bushes = bushList;
         if (!bushes.length) {
           if (e.state === 'idle') { wanderTarget(e, 150); e.state = 'walk'; }
           if (moveTo(e, e.tx, e.ty, sp * 0.6, dt)) e.state = 'idle';
@@ -464,7 +577,7 @@ function create(opts = {}) {
     addCoins(gain);
     fx('coin', e.x, e.y - 24, { text: '+' + gain });
     fx('compost', best.x, best.y, { tx: e.x, ty: e.y });
-    for (const b of S.ents) if (b.type === 'bush' && Math.hypot(b.x - e.x, b.y - e.y) < 120) b.fert = 60;
+    eachNear('bush', e, 120, b => { b.fert = 60; });
     emote(e, pick(['😋', '✨', '🌱']), 1.2);
     e.total++; e.eaten++;
     if (e.eaten >= 4) {
@@ -472,7 +585,7 @@ function create(opts = {}) {
       for (let i = 0; i < 6 && S.ents.length < CAP; i++) {
         const a = rng() * TAU, r = rand(45, 75);
         const p = { x: clamp(e.x + Math.cos(a) * r, M, W - M), y: clamp(e.y + Math.sin(a) * r * 0.8, M + 20, H - M) };
-        if (S.ents.some(o => (o.type === 'shroom' && dist(o, p) < 45) || (o.type === 'bush' && dist(o, p) < 30))) continue;
+        if (eachNear('shroom', p, 45, () => true) || eachNear('bush', p, 30, () => true)) continue;
         make('shroom', p.x, p.y);
         logT('spread', '🍄 The mushrooms are spreading', 20);
         break;
@@ -573,6 +686,7 @@ function create(opts = {}) {
   // ---------- main tick ----------
   function update(dt) {
     S.time += dt;
+    gridPad = MAX_SPEED * dt + 16; // fastest move this tick, plus a fox kit nudged back inside the meadow
     census();
     const si = Math.floor(S.time / SEASON_LEN);
     if (si !== S.seasonSeen) { S.seasonSeen = si; log(`${season().ico} ${season().name} is here`); }
@@ -586,7 +700,7 @@ function create(opts = {}) {
       if (e.petCd > 0) e.petCd -= dt;
       if (e.type === 'bush') updBush(e, dt);
       else if (e.type === 'bunny') updBunny(e, dt);
-      else if (e.type === 'fox') updFox(e, dt);
+      else if (e.type === 'fox') { updFox(e, dt); if (e.state === 'hunt') fileHunter(e); }
       else if (e.type === 'bee') updBee(e, dt);
       else updShroom(e, dt);
       if (e.dead) continue;
@@ -601,7 +715,11 @@ function create(opts = {}) {
       meadowRate += inc; addCoins(inc * dt); e.acc += inc * dt;
       if (e.acc >= Math.max(5, inc * 6)) { fx('coin', e.x, e.y - 26, { amount: e.acc }); e.acc = 0; }
     }
-    if (S.ents.some(e => e.dead)) { S.ents = S.ents.filter(e => !e.dead); byId = new Map(S.ents.map(e => [e.id, e])); }
+    if (deadThisTick) {
+      deadThisTick = false;
+      for (const e of S.ents) if (e.dead) { byId.delete(e.id); if (e.type === 'bush' || e.type === 'shroom') staticDirty = true; }
+      S.ents = S.ents.filter(e => !e.dead);
+    }
     for (const f of S.flowers) f.t += dt;
     S.flowers = S.flowers.filter(f => f.t < f.life && !f.eaten);
     S.histT += dt;
@@ -683,7 +801,7 @@ function create(opts = {}) {
     const b = make('bush', W * 0.5, H * 0.5); b.berries = 3;
     log('🌱 A tiny meadow. Click anywhere to forage!');
   }
-  function setSize(w, h) { W = w; H = h; for (const e of S.ents) if (e.hunger != null || PLACED[e.type]) inBounds(e); }
+  function setSize(w, h) { W = w; H = h; staticDirty = true; for (const e of S.ents) if (e.hunger != null || PLACED[e.type]) inBounds(e); }
 
   census();
   return {

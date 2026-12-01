@@ -1,0 +1,842 @@
+{
+ "summer-foraging": [
+  {
+   "t": 60,
+   "state": "cc240c517bc61148",
+   "events": "25cf376621803d1a",
+   "counts": {
+    "bush": 6,
+    "bunny": 14,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 0
+   }
+  },
+  {
+   "t": 120,
+   "state": "16164549bbe2b873",
+   "events": "224a7d0cd7265276",
+   "counts": {
+    "bush": 6,
+    "bunny": 15,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 0
+   }
+  },
+  {
+   "t": 180,
+   "state": "dbe62918c681ad6f",
+   "events": "13eb3b91ba3b3dc5",
+   "counts": {
+    "bush": 6,
+    "bunny": 22,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 0
+   }
+  },
+  {
+   "t": 240,
+   "state": "54405333f9ac1de6",
+   "events": "d3df647c09a286c4",
+   "counts": {
+    "bush": 6,
+    "bunny": 19,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 0
+   }
+  },
+  {
+   "t": 300,
+   "state": "77da6c5699fae85a",
+   "events": "44e1b2c1ce57103b",
+   "counts": {
+    "bush": 6,
+    "bunny": 17,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 0
+   }
+  }
+ ],
+ "overstocked-starving": [
+  {
+   "t": 60,
+   "state": "5780f7bf5d443334",
+   "events": "d4dbb7934d602ac0",
+   "counts": {
+    "bush": 2,
+    "bunny": 8,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 0
+   }
+  },
+  {
+   "t": 120,
+   "state": "f7d4ece60c5bfd3d",
+   "events": "62b99a1d425cb50a",
+   "counts": {
+    "bush": 2,
+    "bunny": 4,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 0
+   }
+  },
+  {
+   "t": 180,
+   "state": "5f38554c455ffa22",
+   "events": "c3585c729a8f1839",
+   "counts": {
+    "bush": 2,
+    "bunny": 2,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 0
+   }
+  },
+  {
+   "t": 240,
+   "state": "ec16c993e8cf64a6",
+   "events": "16b776047cf4283e",
+   "counts": {
+    "bush": 2,
+    "bunny": 4,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 0
+   }
+  },
+  {
+   "t": 300,
+   "state": "58201ef301b4b0fc",
+   "events": "6a747fd92b200ce8",
+   "counts": {
+    "bush": 2,
+    "bunny": 5,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 0
+   }
+  }
+ ],
+ "foxes-hunting": [
+  {
+   "t": 60,
+   "state": "e7473ca5b46ca1db",
+   "events": "77f931c36fb50d87",
+   "counts": {
+    "bush": 8,
+    "bunny": 26,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 3
+   }
+  },
+  {
+   "t": 120,
+   "state": "ba06409cab6df775",
+   "events": "e517bc6eb751bf55",
+   "counts": {
+    "bush": 8,
+    "bunny": 11,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 3
+   }
+  },
+  {
+   "t": 180,
+   "state": "8e0bc888d666888a",
+   "events": "e167d9f0d1f8bec8",
+   "counts": {
+    "bush": 8,
+    "bunny": 18,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 3
+   }
+  },
+  {
+   "t": 240,
+   "state": "54bd985e19ca664e",
+   "events": "fb462b9c89281185",
+   "counts": {
+    "bush": 8,
+    "bunny": 22,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 3
+   }
+  },
+  {
+   "t": 300,
+   "state": "1419e7df8cb55539",
+   "events": "f42628bb57d2b92f",
+   "counts": {
+    "bush": 8,
+    "bunny": 13,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 4
+   }
+  },
+  {
+   "t": 360,
+   "state": "dcd94327354204dc",
+   "events": "897e6c4d8ac68a27",
+   "counts": {
+    "bush": 8,
+    "bunny": 19,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 4
+   }
+  },
+  {
+   "t": 420,
+   "state": "4869fd74458b380e",
+   "events": "52b732f4cb11d6b0",
+   "counts": {
+    "bush": 8,
+    "bunny": 16,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 4
+   }
+  }
+ ],
+ "fox-territories": [
+  {
+   "t": 60,
+   "state": "a45fdcf73a65ed55",
+   "events": "7bc4bf0ca1bd53d2",
+   "counts": {
+    "bush": 10,
+    "bunny": 29,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 7
+   }
+  },
+  {
+   "t": 120,
+   "state": "70acbddf7381a153",
+   "events": "f25e77530c92fd6a",
+   "counts": {
+    "bush": 10,
+    "bunny": 19,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 9
+   }
+  },
+  {
+   "t": 180,
+   "state": "023666cacedbf1a5",
+   "events": "7df38bb3e3d3a1dd",
+   "counts": {
+    "bush": 10,
+    "bunny": 21,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 10
+   }
+  },
+  {
+   "t": 240,
+   "state": "07fa111c704debd0",
+   "events": "f6d7b55b0b2f31ef",
+   "counts": {
+    "bush": 10,
+    "bunny": 14,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 11
+   }
+  },
+  {
+   "t": 300,
+   "state": "bb007a226e1a8452",
+   "events": "62d5f430ccfa9b05",
+   "counts": {
+    "bush": 10,
+    "bunny": 1,
+    "bee": 0,
+    "shroom": 0,
+    "fox": 12
+   }
+  }
+ ],
+ "bees-and-shrooms": [
+  {
+   "t": 60,
+   "state": "d78714579e182b17",
+   "events": "77587cad4ce8d9ab",
+   "counts": {
+    "bush": 8,
+    "bunny": 18,
+    "bee": 4,
+    "shroom": 3,
+    "fox": 0
+   }
+  },
+  {
+   "t": 120,
+   "state": "824a8824d7f7523d",
+   "events": "3b96493bb5eabd52",
+   "counts": {
+    "bush": 8,
+    "bunny": 23,
+    "bee": 4,
+    "shroom": 3,
+    "fox": 0
+   }
+  },
+  {
+   "t": 180,
+   "state": "a4a50f6cb4792859",
+   "events": "1f96f48993076b94",
+   "counts": {
+    "bush": 8,
+    "bunny": 27,
+    "bee": 4,
+    "shroom": 3,
+    "fox": 0
+   }
+  },
+  {
+   "t": 240,
+   "state": "b1b40bf87c1b795b",
+   "events": "8e42fc24e8d0691a",
+   "counts": {
+    "bush": 8,
+    "bunny": 28,
+    "bee": 4,
+    "shroom": 3,
+    "fox": 0
+   }
+  },
+  {
+   "t": 300,
+   "state": "04fc06863a11c6f7",
+   "events": "c971a327e1f06398",
+   "counts": {
+    "bush": 8,
+    "bunny": 17,
+    "bee": 4,
+    "shroom": 3,
+    "fox": 0
+   }
+  }
+ ],
+ "winter": [
+  {
+   "t": 60,
+   "state": "9ebf2e609f67889d",
+   "events": "dc03bfcae20b5ee9",
+   "counts": {
+    "bush": 6,
+    "bunny": 12,
+    "bee": 2,
+    "shroom": 0,
+    "fox": 1
+   }
+  },
+  {
+   "t": 120,
+   "state": "be2d8833ad4cf02d",
+   "events": "43b2ae75a944908d",
+   "counts": {
+    "bush": 6,
+    "bunny": 10,
+    "bee": 2,
+    "shroom": 0,
+    "fox": 1
+   }
+  },
+  {
+   "t": 180,
+   "state": "88bf44ad91b6e3dd",
+   "events": "1664ae63e7df23e4",
+   "counts": {
+    "bush": 6,
+    "bunny": 10,
+    "bee": 2,
+    "shroom": 0,
+    "fox": 1
+   }
+  },
+  {
+   "t": 240,
+   "state": "9f6a2d7c7850614c",
+   "events": "3e0c87750d41f5b6",
+   "counts": {
+    "bush": 6,
+    "bunny": 9,
+    "bee": 2,
+    "shroom": 0,
+    "fox": 1
+   }
+  },
+  {
+   "t": 300,
+   "state": "61e835a633f3170c",
+   "events": "6b1c55c1e3938bb8",
+   "counts": {
+    "bush": 6,
+    "bunny": 8,
+    "bee": 2,
+    "shroom": 0,
+    "fox": 1
+   }
+  }
+ ],
+ "full-year-old-age": [
+  {
+   "t": 60,
+   "state": "0b334d5ae95e774a",
+   "events": "1a5e8e4c604efc2c",
+   "counts": {
+    "bush": 8,
+    "bunny": 16,
+    "bee": 2,
+    "shroom": 2,
+    "fox": 2
+   }
+  },
+  {
+   "t": 120,
+   "state": "ce742051b2de4ee0",
+   "events": "b709d8256c194f14",
+   "counts": {
+    "bush": 8,
+    "bunny": 16,
+    "bee": 2,
+    "shroom": 2,
+    "fox": 3
+   }
+  },
+  {
+   "t": 180,
+   "state": "4d9b1d4d2c02e6e2",
+   "events": "320eacfb61c0f0cc",
+   "counts": {
+    "bush": 8,
+    "bunny": 25,
+    "bee": 2,
+    "shroom": 2,
+    "fox": 3
+   }
+  },
+  {
+   "t": 240,
+   "state": "54d5f97c8c2dc825",
+   "events": "212c87b3fdfe977c",
+   "counts": {
+    "bush": 8,
+    "bunny": 18,
+    "bee": 2,
+    "shroom": 2,
+    "fox": 4
+   }
+  },
+  {
+   "t": 300,
+   "state": "d665c3816f34ac55",
+   "events": "f0832e1b21f8dfa0",
+   "counts": {
+    "bush": 8,
+    "bunny": 9,
+    "bee": 2,
+    "shroom": 2,
+    "fox": 5
+   }
+  },
+  {
+   "t": 360,
+   "state": "95ac9df5fec10fd3",
+   "events": "1aa5f4ec81f7ca0b",
+   "counts": {
+    "bush": 8,
+    "bunny": 15,
+    "bee": 2,
+    "shroom": 2,
+    "fox": 5
+   }
+  },
+  {
+   "t": 420,
+   "state": "98eaa00eed360580",
+   "events": "41471aafc2a61bc7",
+   "counts": {
+    "bush": 8,
+    "bunny": 12,
+    "bee": 2,
+    "shroom": 2,
+    "fox": 6
+   }
+  },
+  {
+   "t": 480,
+   "state": "65a7fdc963528e14",
+   "events": "9a747a88fa5fc803",
+   "counts": {
+    "bush": 8,
+    "bunny": 13,
+    "bee": 2,
+    "shroom": 2,
+    "fox": 6
+   }
+  },
+  {
+   "t": 540,
+   "state": "67b7bd04a34720e1",
+   "events": "7e4759813411a0e5",
+   "counts": {
+    "bush": 8,
+    "bunny": 11,
+    "bee": 2,
+    "shroom": 2,
+    "fox": 7
+   }
+  },
+  {
+   "t": 600,
+   "state": "daab014c560a5ca0",
+   "events": "68f6b8adb5f99d14",
+   "counts": {
+    "bush": 8,
+    "bunny": 5,
+    "bee": 2,
+    "shroom": 3,
+    "fox": 7
+   }
+  },
+  {
+   "t": 660,
+   "state": "e97be374d53ba232",
+   "events": "a8e2039500972979",
+   "counts": {
+    "bush": 8,
+    "bunny": 5,
+    "bee": 2,
+    "shroom": 3,
+    "fox": 5
+   }
+  },
+  {
+   "t": 720,
+   "state": "6ecb77d9802c75a5",
+   "events": "f1ba1e1136891ae6",
+   "counts": {
+    "bush": 8,
+    "bunny": 2,
+    "bee": 2,
+    "shroom": 5,
+    "fox": 3
+   }
+  },
+  {
+   "t": 780,
+   "state": "d99ff3ab8aff161d",
+   "events": "98791ad335b3f46b",
+   "counts": {
+    "bush": 8,
+    "bunny": 1,
+    "bee": 2,
+    "shroom": 5,
+    "fox": 3
+   }
+  },
+  {
+   "t": 840,
+   "state": "1921c624d2c0282e",
+   "events": "2cc36759e36297a7",
+   "counts": {
+    "bush": 8,
+    "bunny": 1,
+    "bee": 2,
+    "shroom": 5,
+    "fox": 1
+   }
+  },
+  {
+   "t": 900,
+   "state": "ea8237502fac1821",
+   "events": "12510996da9550df",
+   "counts": {
+    "bush": 8,
+    "bunny": 1,
+    "bee": 2,
+    "shroom": 5,
+    "fox": 1
+   }
+  },
+  {
+   "t": 960,
+   "state": "c6f8eedc7dfa986c",
+   "events": "06ce38a44bdfaa63",
+   "counts": {
+    "bush": 8,
+    "bunny": 1,
+    "bee": 2,
+    "shroom": 5,
+    "fox": 0
+   }
+  },
+  {
+   "t": 1020,
+   "state": "e1885cfebd7f65a6",
+   "events": "cc94dbeedfc1cbd5",
+   "counts": {
+    "bush": 8,
+    "bunny": 0,
+    "bee": 2,
+    "shroom": 5,
+    "fox": 0
+   }
+  },
+  {
+   "t": 1080,
+   "state": "a264d76c6a4856f8",
+   "events": "79c152d958acad94",
+   "counts": {
+    "bush": 8,
+    "bunny": 0,
+    "bee": 2,
+    "shroom": 5,
+    "fox": 0
+   }
+  },
+  {
+   "t": 1140,
+   "state": "2a024ed44c582d79",
+   "events": "cfdb55ee7ab39652",
+   "counts": {
+    "bush": 8,
+    "bunny": 0,
+    "bee": 2,
+    "shroom": 5,
+    "fox": 0
+   }
+  },
+  {
+   "t": 1200,
+   "state": "1be68547cdaa1edd",
+   "events": "c266493888200fdb",
+   "counts": {
+    "bush": 8,
+    "bunny": 0,
+    "bee": 2,
+    "shroom": 5,
+    "fox": 0
+   }
+  }
+ ],
+ "big-crowd": [
+  {
+   "t": 60,
+   "state": "f68c34cc9408192b",
+   "events": "cb69a94e5fb2b34b",
+   "counts": {
+    "bush": 60,
+    "bunny": 205,
+    "bee": 15,
+    "shroom": 10,
+    "fox": 12
+   }
+  },
+  {
+   "t": 120,
+   "state": "45648bf0df06ac16",
+   "events": "515d4651c59b1761",
+   "counts": {
+    "bush": 60,
+    "bunny": 114,
+    "bee": 14,
+    "shroom": 15,
+    "fox": 17
+   }
+  },
+  {
+   "t": 180,
+   "state": "69764a92331e56ab",
+   "events": "92c70ff1c7322003",
+   "counts": {
+    "bush": 60,
+    "bunny": 130,
+    "bee": 14,
+    "shroom": 15,
+    "fox": 18
+   }
+  },
+  {
+   "t": 240,
+   "state": "74205676ce36c9ee",
+   "events": "77d052913228e44a",
+   "counts": {
+    "bush": 60,
+    "bunny": 166,
+    "bee": 14,
+    "shroom": 18,
+    "fox": 19
+   }
+  }
+ ],
+ "big-crowd-2": [
+  {
+   "t": 60,
+   "state": "73c3c62d6f629487",
+   "events": "97539b26cd930347",
+   "counts": {
+    "bush": 60,
+    "bunny": 217,
+    "bee": 15,
+    "shroom": 10,
+    "fox": 12
+   }
+  },
+  {
+   "t": 120,
+   "state": "fb785f6e4e3f4ff7",
+   "events": "b2b93f51c36dbe82",
+   "counts": {
+    "bush": 60,
+    "bunny": 106,
+    "bee": 15,
+    "shroom": 15,
+    "fox": 17
+   }
+  },
+  {
+   "t": 180,
+   "state": "35d6f05092e84b7e",
+   "events": "58b12aac025899d3",
+   "counts": {
+    "bush": 60,
+    "bunny": 129,
+    "bee": 15,
+    "shroom": 15,
+    "fox": 19
+   }
+  },
+  {
+   "t": 240,
+   "state": "1ef69f20dbedda73",
+   "events": "c08a2dccdf6e99cf",
+   "counts": {
+    "bush": 60,
+    "bunny": 172,
+    "bee": 15,
+    "shroom": 16,
+    "fox": 19
+   }
+  }
+ ],
+ "bot": [
+  {
+   "t": 720,
+   "state": "270a46d3e77f072b",
+   "buys": "1d8840823fe99c62",
+   "counts": {
+    "bush": 37,
+    "bunny": 269,
+    "bee": 9,
+    "shroom": 3,
+    "fox": 14
+   }
+  }
+ ],
+ "huge-crowd": [
+  {
+   "t": 60,
+   "state": "82cea076f0c6574e",
+   "events": "f4452d1a51a8b2d1",
+   "counts": {
+    "bush": 600,
+    "bunny": 1338,
+    "bee": 150,
+    "shroom": 100,
+    "fox": 120
+   }
+  },
+  {
+   "t": 120,
+   "state": "78528d52286e4c65",
+   "events": "9856255d94577782",
+   "counts": {
+    "bush": 600,
+    "bunny": 892,
+    "bee": 149,
+    "shroom": 100,
+    "fox": 120
+   }
+  },
+  {
+   "t": 180,
+   "state": "bd77176aac2fd88a",
+   "events": "d1946a9cd687b3e8",
+   "counts": {
+    "bush": 600,
+    "bunny": 636,
+    "bee": 148,
+    "shroom": 100,
+    "fox": 120
+   }
+  }
+ ],
+ "crowd-resized": [
+  {
+   "t": 60,
+   "state": "e80f36ba519ef9c5",
+   "events": "69da11f5b244245e",
+   "counts": {
+    "bush": 120,
+    "bunny": 297,
+    "bee": 30,
+    "shroom": 20,
+    "fox": 24
+   }
+  },
+  {
+   "t": 120,
+   "state": "f9c4f8df26dc0df6",
+   "events": "367dbc4b8ffcb2c3",
+   "counts": {
+    "bush": 120,
+    "bunny": 247,
+    "bee": 30,
+    "shroom": 20,
+    "fox": 24
+   }
+  },
+  {
+   "t": 180,
+   "state": "b3c1c4af6c49fde6",
+   "events": "f396f6b790f06ad3",
+   "counts": {
+    "bush": 120,
+    "bunny": 175,
+    "bee": 28,
+    "shroom": 31,
+    "fox": 24
+   }
+  },
+  {
+   "t": 240,
+   "state": "722c2c72797c04ad",
+   "events": "94c84d541dacf2c4",
+   "counts": {
+    "bush": 120,
+    "bunny": 173,
+    "bee": 26,
+    "shroom": 42,
+    "fox": 20
+   }
+  }
+ ]
+}

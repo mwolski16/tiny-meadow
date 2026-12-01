@@ -1,5 +1,6 @@
 // Shared helpers for the balance tests: scripted scenarios and a bot player.
-const Meadow = require('../sim.js');
+// SIM=path/to/sim.js runs everything against another version (used to record goldens).
+const Meadow = require(process.env.SIM ? require('path').resolve(process.env.SIM) : '../sim.js');
 
 const W = 900, H = 650;
 

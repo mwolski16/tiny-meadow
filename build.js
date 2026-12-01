@@ -6,7 +6,7 @@ const root = __dirname;
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 let html = read('index.html');
 
-for (const file of ['sim.js', 'game.js']) {
+for (const file of ['sim.js', 'sprites.js', 'game.js']) {
   const code = read(file);
   if (code.includes('</script')) throw new Error(`${file} contains "</script", which would break inlining`);
   const tag = `<script src="${file}"></script>`;

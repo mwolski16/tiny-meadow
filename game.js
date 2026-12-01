@@ -28,7 +28,9 @@ let placing = null, tankBig = false;
 function resize() {
   const r = cvs.getBoundingClientRect();
   if (r.width < 10 || r.height < 10) return;
-  DPR = Math.min(2, devicePixelRatio || 1);
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  if (dpr !== DPR && SB && w) SB.wipe(); // sprites are painted at the screen's resolution
+  DPR = dpr;
   W = r.width; H = r.height; cvs.width = W * DPR; cvs.height = H * DPR;
   buildBg();
   if (w) w.setSize(W, H);
@@ -67,6 +69,10 @@ function seasonWeights() {
 const GROUND = { summer: 'rgba(255,230,120,.07)', autumn: 'rgba(214,140,60,.2)', winter: 'rgba(245,248,255,.62)' };
 
 // ---------- drawing: meadow ----------
+// Each creature is painted from a few parts (a body, ears, a tail, a shadow...). The
+// vector path below paints the parts straight onto the canvas. The sprite path paints
+// each distinct part once into a GPU atlas and then only places it, which is what lets
+// thousands of creatures draw in a frame. Both use the same painters and transforms.
 const blinking = (t, e) => ((t * 0.9 + e.phase * 7) % 4.2) < 0.12;
 function pop(e) { const t = e.spawnT; return t >= 1 ? 1 : 1 + Math.sin(t * Math.PI) * 0.35 - (1 - t) * 0.6; }
 function shadow(c, x, y, rx, ry) { c.fillStyle = 'rgba(50,40,20,.16)'; ell(c, x, y, rx, ry); }
@@ -76,97 +82,142 @@ function eye(c, x, y, closed, r = 1.6) {
 }
 function sickK(e) { return e.hunger <= 0 ? Math.min(1, 0.4 + (e.starve / 14) * 0.6) : e.hunger < 0.25 ? 0.3 * (1 - e.hunger / 0.25) : 0; }
 const grownK = (e, secs) => Math.min(1, e.age / secs);
-function drawBunny(c, e, t) {
-  const s = (0.55 + 0.45 * grownK(e, 35)) * pop(e), col = e.color, k = sickK(e), body = k ? mix(col, '#8f8f8f', k) : col;
-  const hop = e.hopH || 0, sleeping = e.state === 'sleep', sq = e.moving ? 1 + (hop < 1 ? 0.12 : -0.06) : 1 + Math.sin(t * 2.2 + e.phase) * 0.025;
-  c.save(); c.translate(e.x, e.y);
-  if (e.state === 'hide') c.translate(e.hideSide ? 0 : 0, 0);
-  shadow(c, 0, 1, 11 * s * (1 - hop / 18), 3.5 * s);
-  c.translate(0, -hop); c.scale(e.face * s * sq, s / sq);
-  const droop = e.hunger < 0.25 || sleeping ? 1.1 : 0.15 + Math.sin(t * 2 + e.phase) * 0.06 + (e.state === 'flee' ? -0.15 : 0);
-  for (const [bx, ro, dk] of [[1.5, -0.3, 0.12], [4.5, 0.05, 0]]) {
-    c.save(); c.translate(bx, -12); c.rotate(ro - droop);
-    c.fillStyle = dk ? mix(col, '#000000', dk * 0.5 + k * 0.3) : body; ell(c, 0, -6, 2.5, 6.5);
-    c.fillStyle = 'rgba(255,160,175,.65)'; ell(c, 0, -6, 1.1, 4.3); c.restore();
-  }
+
+// ---- painters: draw one part in its own local units ----
+const BUNNY_EARS = [[1.5, -0.3, 0.12], [4.5, 0.05, 0]];
+const bunnyEarFill = (col, body, k, dk) => (dk ? mix(col, '#000000', dk * 0.5 + k * 0.3) : body);
+function paintBunnyEar(c, fill) { c.fillStyle = fill; ell(c, 0, -6, 2.5, 6.5); c.fillStyle = 'rgba(255,160,175,.65)'; ell(c, 0, -6, 1.1, 4.3); }
+function paintBunnyBody(c, col, body, closed, elder, eating) {
   c.fillStyle = body; ell(c, 0, -6, 10, 7.5); ell(c, 5, -10, 6.2, 5.6);
   c.fillStyle = mix(col, '#ffffff', 0.6); ell(c, -9.5, -6, 3.2, 3.2);
-  eye(c, 7.2, -11, sleeping || blinking(t, e) || e.state === 'eat');
+  eye(c, 7.2, -11, closed);
   c.fillStyle = 'rgba(255,130,150,.45)'; ell(c, 7.5, -8, 1.9, 1.1);
   c.fillStyle = '#e88a9a'; ell(c, 10.9, -9.6, 1, 0.85);
-  if (w.isElder(e)) { c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(10, -9); c.lineTo(14, -10); c.moveTo(10, -8.5); c.lineTo(14, -8); c.stroke(); }
-  if (e.state === 'eat') { c.fillStyle = '#d6334a'; ell(c, 11.5, -7.5, 1.5, 1.5); }
-  c.restore();
+  if (elder) { c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(10, -9); c.lineTo(14, -10); c.moveTo(10, -8.5); c.lineTo(14, -8); c.stroke(); }
+  if (eating) { c.fillStyle = '#d6334a'; ell(c, 11.5, -7.5, 1.5, 1.5); }
 }
-function drawFox(c, e, t) {
-  const s = (0.55 + 0.45 * grownK(e, 60)) * pop(e), k = sickK(e), col = k ? mix(e.color, '#8f8f8f', k) : e.color;
-  const cream = k ? mix('#fbf1e3', '#9a9a9a', k) : '#fbf1e3', hop = e.hopH || 0, sleeping = e.state === 'sleep';
-  const leg = e.moving ? Math.sin(e.hp) * 2.5 : 0;
-  c.save(); c.translate(e.x, e.y); shadow(c, 0, 1, 15 * s, 4 * s); c.translate(0, -hop); c.scale(e.face * s, s);
-  if (sleeping) {
-    c.fillStyle = col; ell(c, 0, -6, 12, 7); c.save(); c.translate(-6, -4); c.rotate(0.3); ell(c, 8, 0, 10, 4); c.fillStyle = cream; ell(c, 16, 0, 3.5, 3); c.restore();
-    c.fillStyle = col; ell(c, 6, -9, 5.5, 4.5); c.beginPath(); c.moveTo(4, -12); c.lineTo(5, -17); c.lineTo(8, -12.5); c.fill();
-    eye(c, 7.5, -9, true); c.restore(); return;
-  }
-  c.save(); c.translate(-10, -8); c.rotate(-0.45 + Math.sin(t * 3 + e.phase) * 0.18); c.fillStyle = col; ell(c, -7, 0, 9, 4.5); c.fillStyle = cream; ell(c, -13.5, 0, 3.5, 3); c.restore();
-  c.fillStyle = mix(e.color, '#3a2418', 0.5); c.fillRect(-7 + leg, -3, 2.6, 4); c.fillRect(5 - leg, -3, 2.6, 4);
+function paintFoxAsleep(c, col, cream) {
+  c.fillStyle = col; ell(c, 0, -6, 12, 7); c.save(); c.translate(-6, -4); c.rotate(0.3); ell(c, 8, 0, 10, 4); c.fillStyle = cream; ell(c, 16, 0, 3.5, 3); c.restore();
+  c.fillStyle = col; ell(c, 6, -9, 5.5, 4.5); c.beginPath(); c.moveTo(4, -12); c.lineTo(5, -17); c.lineTo(8, -12.5); c.fill();
+  eye(c, 7.5, -9, true);
+}
+function paintFoxTail(c, col, cream) { c.fillStyle = col; ell(c, -7, 0, 9, 4.5); c.fillStyle = cream; ell(c, -13.5, 0, 3.5, 3); }
+function paintFoxLeg(c, legCol, x = 0, y = 0) { c.fillStyle = legCol; c.fillRect(x, y, 2.6, 4); }
+function paintFoxBody(c, col, cream, closed) {
   c.fillStyle = col; ell(c, 0, -8, 12, 6.5); c.fillStyle = cream; ell(c, 3, -5.5, 7, 3);
   c.fillStyle = col; ell(c, 11, -13, 6.5, 6);
   for (const ex of [8, 12.5]) { c.beginPath(); c.moveTo(ex - 2.4, -17); c.lineTo(ex, -24); c.lineTo(ex + 2.4, -17.5); c.fill(); }
   c.fillStyle = '#4a2c1d'; for (const ex of [8, 12.5]) { c.beginPath(); c.moveTo(ex - 1.1, -17.5); c.lineTo(ex, -21.5); c.lineTo(ex + 1.1, -17.8); c.fill(); }
   c.fillStyle = cream; c.beginPath(); c.moveTo(12, -14.5); c.lineTo(20, -11.5); c.lineTo(12, -9); c.fill();
   c.fillStyle = '#2b2018'; ell(c, 19.8, -11.6, 1.3, 1.1);
-  eye(c, 13, -14.5, blinking(t, e) || e.state === 'eat', 1.5);
-  c.restore();
+  eye(c, 13, -14.5, closed, 1.5);
 }
-function drawBee(c, e, t) {
-  const s = pop(e), k = sickK(e), y = e.y - e.alt + Math.sin(t * 5 + e.phase) * 1.5;
-  shadow(c, e.x, e.y, 4 * s, 1.5 * s);
-  c.save(); c.translate(e.x, y); c.scale(e.face * s, s);
-  const flap = e.state === 'sleep' ? 0.3 : Math.abs(Math.sin(t * 38 + e.phase));
-  c.fillStyle = 'rgba(255,255,255,.75)'; ell(c, -1, -4, 3.2, 4.5 * flap + 0.5, -0.3); ell(c, 1.5, -4, 2.6, 4 * flap + 0.5, 0.3);
+const BEE_WING = 'rgba(255,255,255,.75)';
+function paintBeeBody(c, stripe, closed) {
   c.save(); c.beginPath(); c.ellipse(0, 0, 5.5, 4.2, 0, 0, TAU); c.clip();
-  c.fillStyle = k ? mix('#f7c843', '#9a9a9a', k) : '#f7c843'; c.fillRect(-6, -5, 12, 10);
+  c.fillStyle = stripe; c.fillRect(-6, -5, 12, 10);
   c.fillStyle = '#3b2a1a'; c.fillRect(-2.6, -5, 1.7, 10); c.fillRect(0.6, -5, 1.7, 10); c.restore();
   c.fillStyle = '#3b2a1a'; ell(c, -6, 0, 1.2, 0.8);
-  eye(c, 3.4, -0.8, e.state === 'sleep' || blinking(t, e), 1);
-  c.restore();
+  eye(c, 3.4, -0.8, closed, 1);
+}
+const bushColors = (hue, sat) => [`hsl(${hue},${sat - 3}%,36%)`, `hsl(${hue},${sat}%,44%)`, `hsl(${hue},${sat + 5}%,55%)`];
+function paintBushBody(c, r, hue, sat) {
+  const [dark, mid, lite] = bushColors(hue, sat);
+  c.fillStyle = dark; ell(c, -r * 0.55, -r * 0.6, r * 0.7, r * 0.62); ell(c, r * 0.55, -r * 0.6, r * 0.7, r * 0.62);
+  c.fillStyle = mid; ell(c, 0, -r * 1.05, r * 0.85, r * 0.75); ell(c, -r * 0.45, -r * 0.72, r * 0.55, r * 0.5); ell(c, r * 0.45, -r * 0.72, r * 0.55, r * 0.5);
+  c.fillStyle = lite; ell(c, -r * 0.2, -r * 1.35, r * 0.38, r * 0.25);
+}
+const BUSH_SNOW = r => [[0, -r * 1.55, r * 0.6, r * 0.22], [-r * 0.6, -r * 1.05, r * 0.35, r * 0.14], [r * 0.62, -r * 1.0, r * 0.32, r * 0.13]];
+function paintBerry(c, x = 0, y = 0) { c.fillStyle = '#d6334a'; ell(c, x, y, 2.8, 2.8); c.fillStyle = 'rgba(255,255,255,.7)'; ell(c, x - 0.9, y - 0.9, 0.8, 0.8); }
+const SHROOM_SPOTS = [[0, 0, 1], [-9, 2, 0.65], [8, 3, 0.55]];
+function paintShroom(c, cap, face, closed) {
+  c.fillStyle = '#f4ead8'; c.beginPath(); c.roundRect(-3.5, -12, 7, 12, 3); c.fill();
+  c.fillStyle = cap; c.beginPath(); c.ellipse(0, -12, 10, 8, 0, Math.PI, 0); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.85)'; ell(c, -4.5, -15, 1.6, 1.3); ell(c, 3, -17, 1.9, 1.5); ell(c, 5.5, -13.5, 1.2, 1);
+  if (face) {
+    eye(c, -1.8, -6, closed, 1); eye(c, 1.8, -6, closed, 1);
+    c.fillStyle = 'rgba(255,130,150,.5)'; ell(c, -3, -4, 1.2, 0.7); ell(c, 3, -4, 1.2, 0.7);
+  }
+}
+const Z_FONT = 'bold 10px ui-rounded,system-ui', EMOTE_FONT = '12px "Apple Color Emoji",system-ui';
+function paintZ(c, ch) { c.fillStyle = 'rgba(255,255,255,.9)'; c.font = Z_FONT; c.fillText(ch, 0, 0); }
+function paintBubble(c, emote) {
+  c.fillStyle = 'rgba(255,255,255,.95)'; c.beginPath(); c.roundRect(-11, -10, 22, 18, 8); c.fill();
+  c.beginPath(); c.moveTo(-3, 7); c.lineTo(0, 12); c.lineTo(3, 7); c.fill();
+  c.font = EMOTE_FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(emote, 0, -0.5);
+}
+
+// ---- per-creature state shared by both paths ----
+function bunnyLook(e, t) {
+  const s = (0.55 + 0.45 * grownK(e, 35)) * pop(e), col = e.color, k = sickK(e);
+  const hop = e.hopH || 0, sleeping = e.state === 'sleep', sq = e.moving ? 1 + (hop < 1 ? 0.12 : -0.06) : 1 + Math.sin(t * 2.2 + e.phase) * 0.025;
+  const droop = e.hunger < 0.25 || sleeping ? 1.1 : 0.15 + Math.sin(t * 2 + e.phase) * 0.06 + (e.state === 'flee' ? -0.15 : 0);
+  return { s, col, k, hop, sq, droop, closed: sleeping || blinking(t, e) || e.state === 'eat', elder: w.isElder(e), eating: e.state === 'eat' };
+}
+function foxLook(e, t) {
+  const s = (0.55 + 0.45 * grownK(e, 60)) * pop(e), k = sickK(e);
+  return { s, k, hop: e.hopH || 0, sleeping: e.state === 'sleep', leg: e.moving ? Math.sin(e.hp) * 2.5 : 0, tail: -0.45 + Math.sin(t * 3 + e.phase) * 0.18, closed: blinking(t, e) || e.state === 'eat' };
+}
+const foxCol = (e, k) => (k ? mix(e.color, '#8f8f8f', k) : e.color), foxCream = k => (k ? mix('#fbf1e3', '#9a9a9a', k) : '#fbf1e3');
+const foxLegCol = e => mix(e.color, '#3a2418', 0.5);
+const beeStripe = k => (k ? mix('#f7c843', '#9a9a9a', k) : '#f7c843');
+function beeLook(e, t) {
+  const s = pop(e);
+  return { s, k: sickK(e), y: e.y - e.alt + Math.sin(t * 5 + e.phase) * 1.5, flap: e.state === 'sleep' ? 0.3 : Math.abs(Math.sin(t * 38 + e.phase)), closed: e.state === 'sleep' || blinking(t, e) };
 }
 function berrySlot(e, i) {
   const a = i * 2.39996 + e.id, rr = e.r * (0.3 + 0.5 * (((i * 37 + e.id) % 10) / 10));
   return [Math.cos(a) * rr, -e.r * 0.95 + Math.sin(a) * rr * 0.75];
 }
 let SW = { spring: 1, summer: 0, autumn: 0, winter: 0 };
+const bushSway = (e, t) => Math.sin(t * 1.2 + e.phase) * 0.025 + (e.shake > 0 ? Math.sin(t * 45) * 0.08 * e.shake : 0);
+const bushHue = e => e.hue - 60 * SW.autumn - 25 * SW.winter, bushSat = () => 45 - 18 * SW.winter;
+
+// ---- vector path ----
+function drawBunny(c, e, t) {
+  const L = bunnyLook(e, t), body = L.k ? mix(L.col, '#8f8f8f', L.k) : L.col;
+  c.save(); c.translate(e.x, e.y);
+  shadow(c, 0, 1, 11 * L.s * (1 - L.hop / 18), 3.5 * L.s);
+  c.translate(0, -L.hop); c.scale(e.face * L.s * L.sq, L.s / L.sq);
+  for (const [bx, ro, dk] of BUNNY_EARS) { c.save(); c.translate(bx, -12); c.rotate(ro - L.droop); paintBunnyEar(c, bunnyEarFill(L.col, body, L.k, dk)); c.restore(); }
+  paintBunnyBody(c, L.col, body, L.closed, L.elder, L.eating);
+  c.restore();
+}
+function drawFox(c, e, t) {
+  const L = foxLook(e, t), col = foxCol(e, L.k), cream = foxCream(L.k), s = L.s;
+  c.save(); c.translate(e.x, e.y); shadow(c, 0, 1, 15 * s, 4 * s); c.translate(0, -L.hop); c.scale(e.face * s, s);
+  if (L.sleeping) { paintFoxAsleep(c, col, cream); c.restore(); return; }
+  c.save(); c.translate(-10, -8); c.rotate(L.tail); paintFoxTail(c, col, cream); c.restore();
+  for (const lx of [-7 + L.leg, 5 - L.leg]) paintFoxLeg(c, foxLegCol(e), lx, -3);
+  paintFoxBody(c, col, cream, L.closed);
+  c.restore();
+}
+function drawBee(c, e, t) {
+  const L = beeLook(e, t), s = L.s;
+  shadow(c, e.x, e.y, 4 * s, 1.5 * s);
+  c.save(); c.translate(e.x, L.y); c.scale(e.face * s, s);
+  c.fillStyle = BEE_WING; ell(c, -1, -4, 3.2, 4.5 * L.flap + 0.5, -0.3); ell(c, 1.5, -4, 2.6, 4 * L.flap + 0.5, 0.3);
+  paintBeeBody(c, beeStripe(L.k), L.closed);
+  c.restore();
+}
 function drawBush(c, e, t) {
   const s = pop(e), r = e.r;
   c.save(); c.translate(e.x, e.y); shadow(c, 0, 1, r * 1.15 * s, r * 0.35 * s); c.scale(s, s);
   if (e.fert > 0) { c.fillStyle = `rgba(110,70,40,${Math.min(0.25, e.fert * 0.01)})`; ell(c, 0, 1, r * 1.3, r * 0.42); }
-  c.rotate(Math.sin(t * 1.2 + e.phase) * 0.025 + (e.shake > 0 ? Math.sin(t * 45) * 0.08 * e.shake : 0));
-  const hue = e.hue - 60 * SW.autumn - 25 * SW.winter, sat = 45 - 18 * SW.winter;
-  const dark = `hsl(${hue},${sat - 3}%,36%)`, mid = `hsl(${hue},${sat}%,44%)`, lite = `hsl(${hue},${sat + 5}%,55%)`;
-  c.fillStyle = dark; ell(c, -r * 0.55, -r * 0.6, r * 0.7, r * 0.62); ell(c, r * 0.55, -r * 0.6, r * 0.7, r * 0.62);
-  c.fillStyle = mid; ell(c, 0, -r * 1.05, r * 0.85, r * 0.75); ell(c, -r * 0.45, -r * 0.72, r * 0.55, r * 0.5); ell(c, r * 0.45, -r * 0.72, r * 0.55, r * 0.5);
-  c.fillStyle = lite; ell(c, -r * 0.2, -r * 1.35, r * 0.38, r * 0.25);
-  if (SW.winter > 0.05) { c.fillStyle = `rgba(255,255,255,${0.9 * SW.winter})`; ell(c, 0, -r * 1.55, r * 0.6, r * 0.22); ell(c, -r * 0.6, -r * 1.05, r * 0.35, r * 0.14); ell(c, r * 0.62, -r * 1.0, r * 0.32, r * 0.13); }
+  c.rotate(bushSway(e, t));
+  paintBushBody(c, r, bushHue(e), bushSat());
+  if (SW.winter > 0.05) { c.fillStyle = `rgba(255,255,255,${0.9 * SW.winter})`; for (const [x, y, rx, ry] of BUSH_SNOW(r)) ell(c, x, y, rx, ry); }
   if (e.boost > 0) { c.fillStyle = `rgba(255,240,140,${Math.min(0.35, e.boost * 0.05)})`; ell(c, 0, -r * 0.9, r * 1.15, r * 0.95); }
-  for (let i = 0; i < e.berries; i++) { const [bx, by] = berrySlot(e, i); c.fillStyle = '#d6334a'; ell(c, bx, by, 2.8, 2.8); c.fillStyle = 'rgba(255,255,255,.7)'; ell(c, bx - 0.9, by - 0.9, 0.8, 0.8); }
+  for (let i = 0; i < e.berries; i++) { const [bx, by] = berrySlot(e, i); paintBerry(c, bx, by); }
   c.restore();
 }
 function drawShroom(c, e, t) {
   const s = pop(e);
   c.save(); c.translate(e.x, e.y); shadow(c, 0, 1, 12 * s, 3.5 * s); c.scale(s, s);
-  const spots = [[0, 0, 1], [-9, 2, 0.65], [8, 3, 0.55]].slice(0, e.n);
-  for (let i = spots.length - 1; i >= 0; i--) {
-    const [ox, oy, k] = spots[i], bob = Math.sin(t * 1.6 + e.phase + i) * 0.6;
+  for (let i = e.n - 1; i >= 0; i--) {
+    const [ox, oy, k] = SHROOM_SPOTS[i], bob = Math.sin(t * 1.6 + e.phase + i) * 0.6;
     c.save(); c.translate(ox, oy + bob); c.scale(k, k);
-    c.fillStyle = '#f4ead8'; c.beginPath(); c.roundRect(-3.5, -12, 7, 12, 3); c.fill();
-    c.fillStyle = e.cap; c.beginPath(); c.ellipse(0, -12, 10, 8, 0, Math.PI, 0); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.85)'; ell(c, -4.5, -15, 1.6, 1.3); ell(c, 3, -17, 1.9, 1.5); ell(c, 5.5, -13.5, 1.2, 1);
-    if (i === 0) {
-      const closed = e.trait === 'sleepy' || blinking(t, e);
-      eye(c, -1.8, -6, closed, 1); eye(c, 1.8, -6, closed, 1);
-      c.fillStyle = 'rgba(255,130,150,.5)'; ell(c, -3, -4, 1.2, 0.7); ell(c, 3, -4, 1.2, 0.7);
-    }
+    paintShroom(c, e.cap, i === 0, e.trait === 'sleepy' || blinking(t, e));
     c.restore();
   }
   c.restore();
@@ -183,19 +234,147 @@ function topOf(e) {
   const s = e.age != null && !w.isAdult(e) ? 0.7 : 1;
   return SZ * (e.type === 'bush' ? e.r * 1.9 : e.type === 'bee' ? e.alt + 12 : e.type === 'fox' ? 30 * s : e.type === 'shroom' ? 22 : 26 * s);
 }
+const zPos = (e, t, i) => { const p = (t * 0.5 + i * 0.5 + e.phase) % 1; return [e.x + 6 + p * 8, e.y - topOf(e) - p * 14, Math.sin(p * Math.PI)]; };
+const emoteLook = e => [Math.min(1, e.emoteT * 4, (e.emoteMax - e.emoteT) * 10), 0.6 + 0.4 * Math.min(1, (e.emoteMax - e.emoteT) * 8)];
 function drawEmote(c, e, t) {
   if (e.state === 'sleep') {
-    c.fillStyle = 'rgba(255,255,255,.9)'; c.font = 'bold 10px ui-rounded,system-ui';
-    for (let i = 0; i < 2; i++) { const p = (t * 0.5 + i * 0.5 + e.phase) % 1; c.globalAlpha = Math.sin(p * Math.PI); c.fillText(i ? 'Z' : 'z', e.x + 6 + p * 8, e.y - topOf(e) - p * 14); }
+    c.fillStyle = 'rgba(255,255,255,.9)'; c.font = Z_FONT;
+    for (let i = 0; i < 2; i++) { const [x, y, a] = zPos(e, t, i); c.globalAlpha = a; c.fillText(i ? 'Z' : 'z', x, y); }
     c.globalAlpha = 1;
   }
   if (!e.emote || e.emoteT <= 0) return;
-  const a = Math.min(1, e.emoteT * 4, (e.emoteMax - e.emoteT) * 10), sc = 0.6 + 0.4 * Math.min(1, (e.emoteMax - e.emoteT) * 8);
+  const [a, sc] = emoteLook(e);
   c.save(); c.globalAlpha = a; c.translate(e.x, e.y - topOf(e) - 12); c.scale(sc, sc);
-  c.fillStyle = 'rgba(255,255,255,.95)'; c.beginPath(); c.roundRect(-11, -10, 22, 18, 8); c.fill();
-  c.beginPath(); c.moveTo(-3, 7); c.lineTo(0, 12); c.lineTo(3, 7); c.fill();
-  c.font = '12px "Apple Color Emoji",system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(e.emote, 0, -0.5);
+  paintBubble(c, e.emote);
   c.restore();
+}
+
+// ---- sprite path ----
+let SB = null;
+try { SB = createSpriteBatch(); } catch (err) { SB = null; }
+let useSprites = !!SB;
+if (SB) SB.canvas.addEventListener('webglcontextlost', () => { useSprites = false; });
+// A transform that mirrors the canvas API, for placing sprites instead of painting.
+const X = (() => {
+  const st = new Float64Array(6 * 16); let p = 0, a = 1, b = 0, c = 0, d = 1, e = 0, f = 0;
+  return {
+    set(A, B, C, D, E, F) { a = A; b = B; c = C; d = D; e = E; f = F; },
+    translate(x, y) { e += a * x + c * y; f += b * x + d * y; },
+    scale(x, y) { a *= x; b *= x; c *= y; d *= y; },
+    rotate(r) { const cs = Math.cos(r), sn = Math.sin(r), na = a * cs + c * sn, nb = b * cs + d * sn; c = c * cs - a * sn; d = d * cs - b * sn; a = na; b = nb; },
+    save() { st[p] = a; st[p + 1] = b; st[p + 2] = c; st[p + 3] = d; st[p + 4] = e; st[p + 5] = f; p += 6; },
+    restore() { p -= 6; a = st[p]; b = st[p + 1]; c = st[p + 2]; d = st[p + 3]; e = st[p + 4]; f = st[p + 5]; },
+    put(s, alpha = 1) { SB.put(s, a, b, c, d, e, f, alpha); },
+    size() { return Math.sqrt(Math.abs(a * d - b * c)); },
+  };
+})();
+const ids = new Map(), idOf = s => { let i = ids.get(s); if (i === undefined) ids.set(s, (i = ids.size)); return i; };
+const K = (kind, a = 0, b = 0, c = 0) => kind + 16 * (a + 1024 * (b + 1024 * c));
+const qK = k => Math.round(k * 32); // sickness tint, in 1/32 steps
+const BUSH_R = 19, SHADOW = 'rgb(50,40,20)', WHITE = '#fff', FERT = 'rgb(110,70,40)', GLOW = 'rgb(255,240,140)';
+let RES = SZ; // device pixels per local unit at full size; set per frame
+const bigX = e => X.set(SZ, 0, 0, SZ, e.x * (1 - SZ), e.y * (1 - SZ)); // same as big() in draw()
+/** A filled ellipse: one shared circle sprite per colour and size class, stretched into place. */
+function xell(color, alpha, x, y, rx, ry, rot = 0) {
+  X.save(); X.translate(x, y); if (rot) X.rotate(rot);
+  const px = Math.max(Math.abs(rx), Math.abs(ry)) * X.size() * DPR, lg = Math.min(8, Math.max(2, Math.ceil(Math.log2(px)))), R = 2 ** lg;
+  X.scale(Math.max(0.1, rx), Math.max(0.1, ry));
+  X.put(SB.sprite(K(13, idOf(color), lg), -1, -1, 1, 1, R, c => { c.fillStyle = color; ell(c, 0, 0, 1, 1); }), alpha);
+  X.restore();
+}
+const xshadow = (x, y, rx, ry) => xell(SHADOW, 0.16, x, y, rx, ry);
+
+function putBunny(e, t) {
+  const L = bunnyLook(e, t), kq = qK(L.k), k = kq / 32, col = L.col, ci = idOf(col), body = () => (k ? mix(col, '#8f8f8f', k) : col);
+  bigX(e); X.translate(e.x, e.y);
+  xshadow(0, 1, 11 * L.s * (1 - L.hop / 18), 3.5 * L.s);
+  X.translate(0, -L.hop); X.scale(e.face * L.s * L.sq, L.s / L.sq);
+  for (let j = 0; j < 2; j++) {
+    const [bx, ro, dk] = BUNNY_EARS[j];
+    X.save(); X.translate(bx, -12); X.rotate(ro - L.droop);
+    X.put(SB.sprite(K(1, ci, kq, j), -3, -13, 3, 1, RES, c => paintBunnyEar(c, bunnyEarFill(col, body(), k, dk))));
+    X.restore();
+  }
+  const fl = L.closed + 2 * L.elder + 4 * L.eating;
+  X.put(SB.sprite(K(2, ci, kq, fl), -13.5, -16.5, 14.5, 2.5, RES, c => paintBunnyBody(c, col, body(), L.closed, L.elder, L.eating)));
+}
+function putFox(e, t) {
+  const L = foxLook(e, t), kq = qK(L.k), k = kq / 32, ci = idOf(e.color), s = L.s, color = e.color, fake = { color };
+  bigX(e); X.translate(e.x, e.y); xshadow(0, 1, 15 * s, 4 * s); X.translate(0, -L.hop); X.scale(e.face * s, s);
+  if (L.sleeping) { X.put(SB.sprite(K(3, ci, kq), -12.5, -18, 14, 4.5, RES, c => paintFoxAsleep(c, foxCol(fake, k), foxCream(k)))); return; }
+  X.save(); X.translate(-10, -8); X.rotate(L.tail); X.put(SB.sprite(K(4, ci, kq), -17.5, -5, 2.5, 5, RES, c => paintFoxTail(c, foxCol(fake, k), foxCream(k)))); X.restore();
+  const leg = SB.sprite(K(5, ci), -0.5, -0.5, 3.1, 4.5, RES, c => paintFoxLeg(c, foxLegCol(fake)));
+  X.save(); X.translate(-7 + L.leg, -3); X.put(leg); X.restore();
+  X.save(); X.translate(5 - L.leg, -3); X.put(leg); X.restore();
+  X.put(SB.sprite(K(11, ci, kq, +L.closed), -12.5, -24.5, 21.5, -1, RES, c => paintFoxBody(c, foxCol(fake, k), foxCream(k), L.closed)));
+}
+function putBee(e, t) {
+  const L = beeLook(e, t), s = L.s, kq = qK(L.k), k = kq / 32;
+  bigX(e); xshadow(e.x, e.y, 4 * s, 1.5 * s);
+  X.translate(e.x, L.y); X.scale(e.face * s, s);
+  xell(WHITE, 0.75, -1, -4, 3.2, 4.5 * L.flap + 0.5, -0.3); xell(WHITE, 0.75, 1.5, -4, 2.6, 4 * L.flap + 0.5, 0.3);
+  X.put(SB.sprite(K(6, kq, +L.closed), -7.5, -5, 6, 4.7, RES, c => paintBeeBody(c, beeStripe(k), L.closed)));
+}
+const slots = new WeakMap();
+function berrySlots(e) {
+  let a = slots.get(e);
+  if (!a || a.r !== e.r) { a = { r: e.r, xy: [] }; for (let i = 0; i < 12; i++) a.xy.push(berrySlot(e, i)); slots.set(e, a); }
+  return a.xy;
+}
+function putBush(e, t) {
+  const s = pop(e), r = e.r;
+  bigX(e); X.translate(e.x, e.y); xshadow(0, 1, r * 1.15 * s, r * 0.35 * s); X.scale(s, s);
+  if (e.fert > 0) xell(FERT, Math.min(0.25, e.fert * 0.01), 0, 1, r * 1.3, r * 0.42);
+  X.rotate(bushSway(e, t));
+  const hq = Math.round(bushHue(e) * 2), sq = Math.round(bushSat() * 2), R = BUSH_R;
+  X.save(); X.scale(r / R, r / R);
+  X.put(SB.sprite(K(7, hq, sq), -1.3 * R, -1.85 * R, 1.3 * R, 0.1 * R, RES, c => paintBushBody(c, R, hq / 2, sq / 2)));
+  X.restore();
+  if (SW.winter > 0.05) for (const [x, y, rx, ry] of BUSH_SNOW(r)) xell(WHITE, 0.9 * SW.winter, x, y, rx, ry);
+  if (e.boost > 0) xell(GLOW, Math.min(0.35, e.boost * 0.05), 0, -r * 0.9, r * 1.15, r * 0.95);
+  if (e.berries > 0) {
+    const berry = SB.sprite(K(12), -3.2, -3.2, 3.2, 3.2, RES, c => paintBerry(c)), xy = berrySlots(e);
+    for (let i = 0; i < e.berries; i++) { X.save(); X.translate(xy[i][0], xy[i][1]); X.put(berry); X.restore(); }
+  }
+}
+function putShroom(e, t) {
+  const s = pop(e), closed = e.trait === 'sleepy' || blinking(t, e), ci = idOf(e.cap), cap = e.cap;
+  bigX(e); X.translate(e.x, e.y); xshadow(0, 1, 12 * s, 3.5 * s); X.scale(s, s);
+  for (let i = e.n - 1; i >= 0; i--) {
+    const [ox, oy, k] = SHROOM_SPOTS[i], bob = Math.sin(t * 1.6 + e.phase + i) * 0.6, face = i === 0;
+    X.save(); X.translate(ox, oy + bob); X.scale(k, k);
+    X.put(SB.sprite(K(8, ci, face ? 1 + closed : 0), -10.5, -20.5, 10.5, 0.5, RES, c => paintShroom(c, cap, face, closed)));
+    X.restore();
+  }
+}
+const PUT = { bunny: putBunny, fox: putFox, bee: putBee, bush: putBush, shroom: putShroom };
+function putEmote(e, t) {
+  if (e.state === 'sleep') {
+    for (let i = 0; i < 2; i++) {
+      const [x, y, a] = zPos(e, t, i), ch = i ? 'Z' : 'z';
+      X.set(1, 0, 0, 1, x, y); X.put(SB.sprite(K(9, i), -1, -10, 9, 3, DPR, c => paintZ(c, ch)), a);
+    }
+  }
+  if (!e.emote || e.emoteT <= 0) return;
+  const [a, sc] = emoteLook(e), em = e.emote;
+  X.set(1, 0, 0, 1, e.x, e.y - topOf(e) - 12); X.scale(sc, sc);
+  X.put(SB.sprite(K(10, idOf(em)), -11.5, -10.5, 11.5, 12.5, DPR, c => paintBubble(c, em)), a);
+}
+
+// Ground creatures in back-to-front order (by y, then id). Kept between frames, so the
+// sort only has to fix up the few that moved past each other.
+let order = [], orderOf = null, orderMax = -1;
+const byDepth = (a, b) => a.y - b.y || a.id - b.id;
+function groundOrder() {
+  const ents = w.S.ents;
+  if (orderOf !== w) { orderOf = w; order = []; orderMax = -1; }
+  if (order.some(e => e.dead)) order = order.filter(e => !e.dead);
+  let i = ents.length; while (i > 0 && ents[i - 1].id > orderMax) i--;
+  for (; i < ents.length; i++) if (ents[i].type !== 'bee') order.push(ents[i]);
+  if (ents.length) orderMax = ents[ents.length - 1].id;
+  let bees = 0; for (const e of ents) if (e.type === 'bee') bees++;
+  if (order.length !== ents.length - bees) order = ents.filter(e => e.type !== 'bee');
+  return order.sort(byDepth);
 }
 
 // ---------- particles ----------
@@ -361,9 +540,16 @@ function draw() {
   for (const k of ['summer', 'autumn', 'winter']) if (SW[k] > 0.01) { c.globalAlpha = SW[k]; c.fillStyle = GROUND[k]; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
   const big = (e, fn) => { c.save(); c.translate(e.x, e.y); c.scale(SZ, SZ); c.translate(-e.x, -e.y); fn(c, e, t); c.restore(); };
   for (const f of w.S.flowers) big(f, drawFlower);
-  const ground = w.S.ents.filter(e => e.type !== 'bee').sort((a, b) => a.y - b.y);
-  for (const e of ground) big(e, DRAW[e.type]);
-  for (const e of w.S.ents) if (e.type === 'bee') big(e, drawBee);
+  const ground = groundOrder();
+  if (useSprites) {
+    RES = SZ * DPR; SB.begin(W, H, DPR);
+    for (const e of ground) PUT[e.type](e, t);
+    for (const e of w.S.ents) if (e.type === 'bee') putBee(e, t);
+    c.drawImage(SB.flush(), 0, 0, W, H);
+  } else {
+    for (const e of ground) big(e, DRAW[e.type]);
+    for (const e of w.S.ents) if (e.type === 'bee') big(e, drawBee);
+  }
   if (hover) { c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 2; c.setLineDash([4, 4]); c.beginPath(); const br = hover.type === 'bush'; c.ellipse(hover.x, hover.y + 1, (br ? hover.r * 1.3 : 14) * SZ, (br ? hover.r * 0.45 : 5) * SZ, 0, 0, TAU); c.stroke(); c.setLineDash([]); }
   if (placing && mouse.in && !inTank(mouse.x, mouse.y)) {
     const ghost = placing === 'bush' ? { id: 1, x: mouse.x, y: mouse.y, r: 17, hue: 112, berries: 0, spawnT: 1, phase: 0, boost: 0, fert: 0, shake: 0 }
@@ -382,7 +568,11 @@ function draw() {
     c.fillStyle = gr; c.fillRect(f.x - 8, f.y - 8, 16, 16);
   }
   for (const p of particles) drawParticle(c, p);
-  for (const e of w.S.ents) drawEmote(c, e, t);
+  if (useSprites) {
+    SB.begin(W, H, DPR);
+    for (const e of w.S.ents) putEmote(e, t);
+    if (SB.pending()) c.drawImage(SB.flush(), 0, 0, W, H);
+  } else for (const e of w.S.ents) drawEmote(c, e, t);
   drawTank(c, t);
 }
 
@@ -612,10 +802,18 @@ new ResizeObserver(resize).observe(cvs);
 resize();
 boot(false);
 buildShop(); refreshUI();
+const SIM_BUDGET_MS = 7;
 let last = performance.now(), uiT = 0, saveT = 0, tipT = 0;
 function frame(now) {
   const raw = Math.min(0.1, (now - last) / 1000); last = now;
-  for (let i = 0; i < speed; i++) w.update(raw);
+  // Fast-forward takes several sim steps per frame. On a huge meadow, stop once the
+  // frame's sim budget is spent, so the picture stays smooth and time runs a bit slower.
+  const simStart = performance.now();
+  for (let i = 0, t = simStart; i < speed; i++) {
+    w.update(raw);
+    const now = performance.now(), step = now - t; t = now;
+    if (now - simStart + step > SIM_BUDGET_MS) break; // another step like that one wouldn't fit
+  }
   drainEvents();
   tickParticles(raw); tickBubbles(raw);
   draw();
