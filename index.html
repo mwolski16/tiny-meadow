@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tiny Meadow</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{
+  --bg:#f4ead7; --ink:#4b3a2a; --soft:#8a7660; --panel:#fffaf0; --card:#fff;
+  --line:#ead9bd; --accent:#e5875a; --good:#6aa84f; --warn:#e0a43a; --bad:#d9534f; --gold:#e8b23a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:ui-rounded,"SF Pro Rounded","Nunito","Quicksand",system-ui,sans-serif;overflow:hidden;user-select:none}
+#app{display:grid;grid-template-columns:1fr 360px;height:100vh}
+#stage{position:relative;overflow:hidden}
+#world{display:block;width:100%;height:100%;cursor:pointer}
+#clock{position:absolute;top:12px;left:12px;background:rgba(255,250,240,.85);border-radius:999px;padding:6px 14px;
+  font-weight:700;font-size:14px;box-shadow:0 2px 8px rgba(80,50,20,.12);pointer-events:none}
+#log{position:absolute;left:12px;bottom:12px;display:flex;flex-direction:column-reverse;gap:6px;pointer-events:none;max-width:60%}
+#log div{background:rgba(255,250,240,.9);border-radius:12px;padding:6px 12px;font-size:13px;font-weight:600;
+  box-shadow:0 2px 8px rgba(80,50,20,.12);animation:slide .35s ease-out;transition:opacity 1s}
+#log div:nth-child(n+4){opacity:.6} #log div:nth-child(n+6){opacity:.3}
+@keyframes slide{from{transform:translateY(10px);opacity:0}}
+#tip{position:absolute;pointer-events:none;background:rgba(255,250,240,.96);border-radius:12px;padding:8px 12px;
+  font-size:12.5px;min-width:160px;box-shadow:0 4px 14px rgba(80,50,20,.18);display:none;line-height:1.45}
+#tip b{font-size:14px}
+#tip .trait{color:var(--soft);font-style:italic}
+.bar{height:7px;background:#f0e3cc;border-radius:99px;overflow:hidden;margin:4px 0}
+.bar i{display:block;height:100%;border-radius:99px;transition:width .2s}
+
+#panel{background:var(--panel);border-left:2px solid var(--line);overflow-y:auto;padding:16px 16px 24px}
+h1{font-size:22px;margin:0 0 12px;letter-spacing:.3px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+#coins{font-size:30px;font-weight:800}
+#rate{color:var(--soft);font-weight:700;font-size:13px}
+.label{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--soft);font-weight:800;margin-bottom:6px}
+#foodText{font-size:12.5px;font-weight:600;margin-top:4px}
+#foodMood{font-weight:800}
+#chart{width:100%;height:90px;display:block}
+.legend{display:flex;gap:10px;font-size:11px;color:var(--soft);font-weight:700;margin-top:4px;flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:var(--c)}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--soft);margin:16px 0 8px}
+.item{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);
+  border-radius:14px;padding:8px;margin-bottom:8px;font:inherit;color:inherit;cursor:pointer;transition:transform .08s,border-color .15s,opacity .2s}
+.item:hover:not(.off){border-color:var(--accent);transform:translateY(-1px)}
+.item:active:not(.off){transform:scale(.98)}
+.item.off{opacity:.55;cursor:default}
+.item.hidden{display:none}
+.item canvas{width:52px;height:52px;flex:none;background:#eef6e4;border-radius:12px}
+.item .info{flex:1;min-width:0}
+.item .name{font-weight:800;font-size:15px;display:flex;justify-content:space-between}
+.item .count{color:var(--soft)}
+.item .desc{font-size:12px;color:var(--soft);line-height:1.3;margin:2px 0}
+.item .meta{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700}
+.item .cost{color:#b07d18}
+.up{padding:8px 10px}
+.up .ico{font-size:24px;width:36px;text-align:center;flex:none}
+footer{display:flex;gap:8px;margin-top:16px}
+footer button{flex:1;font:inherit;font-weight:700;font-size:12px;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:6px;cursor:pointer;color:var(--soft)}
+footer button:hover{border-color:var(--accent);color:var(--ink)}
+#hint{position:absolute;pointer-events:none;background:rgba(75,58,42,.85);color:#fffaf0;border-radius:10px;padding:4px 10px;
+  font-size:12px;font-weight:700;display:none;white-space:nowrap}
+.item:focus{outline:none}
+.item:focus-visible{outline:2px solid var(--accent)}
+.item.active{border-color:var(--accent);background:#fff3e8}
+.tank-item canvas{background:#d6eff4}
+#world,.item,footer button{touch-action:manipulation}
+@media (max-width:760px){
+  #app{display:flex;flex-direction:column;height:100dvh}
+  #stage{height:56dvh;flex:none}
+  #panel{flex:1;border-left:none;border-top:2px solid var(--line);padding:12px}
+  h1{display:none}
+  #log{max-width:55%}
+  #log div{font-size:12px;padding:5px 10px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="world"></canvas>
+    <div id="clock"></div>
+    <div id="log"></div>
+    <div id="tip"></div>
+    <div id="hint">Drop to plant · Esc cancels</div>
+  </div>
+  <aside id="panel">
+    <h1>🌱 Tiny Meadow</h1>
+    <div class="card">
+      <div id="coins">🪙 0</div>
+      <div id="rate"></div>
+    </div>
+    <div class="card">
+      <div class="label">Berry supply</div>
+      <div class="bar" style="height:10px"><i id="foodBar"></i></div>
+      <div id="foodText"></div>
+    </div>
+    <div class="card">
+      <div class="label">Population</div>
+      <canvas id="chart"></canvas>
+      <div class="legend">
+        <span style="--c:#5c9c3e">bushes</span><span style="--c:#c9a27e">bunbuns</span>
+        <span style="--c:#e8b23a">bees</span><span style="--c:#e0702e">foxes</span><span style="--c:#b85c8a">mushrooms</span>
+      </div>
+    </div>
+    <h2>Creatures</h2>
+    <div id="shop"></div>
+    <div id="tankSection">
+      <h2>Aquarium</h2>
+      <div id="tankShop"></div>
+    </div>
+    <h2 id="upsTitle">Upgrades</h2>
+    <div id="ups"></div>
+    <footer>
+      <button id="speedBtn">Speed 1×</button>
+      <button id="resetBtn">New meadow</button>
+    </footer>
+  </aside>
+</div>
+<script src="sim.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
