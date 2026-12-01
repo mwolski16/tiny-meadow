@@ -754,49 +754,49 @@
  "huge-crowd": [
   {
    "t": 60,
-   "state": "82cea076f0c6574e",
-   "events": "f4452d1a51a8b2d1",
+   "state": "51d7c7bf3b3917ac",
+   "events": "bc19a3a473614003",
    "counts": {
     "bush": 600,
-    "bunny": 1338,
+    "bunny": 1555,
     "bee": 150,
-    "shroom": 100,
+    "shroom": 106,
     "fox": 120
    }
   },
   {
    "t": 120,
-   "state": "78528d52286e4c65",
-   "events": "9856255d94577782",
+   "state": "ffe0a7a0ee3bf72b",
+   "events": "6bf7ef912f7fa41f",
    "counts": {
     "bush": 600,
-    "bunny": 892,
-    "bee": 149,
-    "shroom": 100,
-    "fox": 120
+    "bunny": 1309,
+    "bee": 148,
+    "shroom": 143,
+    "fox": 123
    }
   },
   {
    "t": 180,
-   "state": "bd77176aac2fd88a",
-   "events": "d1946a9cd687b3e8",
+   "state": "63dc349b12d45f95",
+   "events": "e7a3442060bfeb9d",
    "counts": {
     "bush": 600,
-    "bunny": 636,
+    "bunny": 1479,
     "bee": 148,
-    "shroom": 100,
-    "fox": 120
+    "shroom": 166,
+    "fox": 123
    }
   }
  ],
  "crowd-resized": [
   {
    "t": 60,
-   "state": "e80f36ba519ef9c5",
-   "events": "69da11f5b244245e",
+   "state": "9ab3d2eb488a7687",
+   "events": "b6c5ac79bb9528d8",
    "counts": {
     "bush": 120,
-    "bunny": 297,
+    "bunny": 411,
     "bee": 30,
     "shroom": 20,
     "fox": 24
@@ -804,38 +804,38 @@
   },
   {
    "t": 120,
-   "state": "f9c4f8df26dc0df6",
-   "events": "367dbc4b8ffcb2c3",
+   "state": "7562a1485b66f632",
+   "events": "e36873e40d9e21f3",
    "counts": {
     "bush": 120,
-    "bunny": 247,
-    "bee": 30,
-    "shroom": 20,
-    "fox": 24
+    "bunny": 258,
+    "bee": 29,
+    "shroom": 29,
+    "fox": 31
    }
   },
   {
    "t": 180,
-   "state": "b3c1c4af6c49fde6",
-   "events": "f396f6b790f06ad3",
+   "state": "b961f2fdcc474ea5",
+   "events": "b4b938605a98415c",
    "counts": {
     "bush": 120,
-    "bunny": 175,
-    "bee": 28,
-    "shroom": 31,
-    "fox": 24
+    "bunny": 156,
+    "bee": 29,
+    "shroom": 29,
+    "fox": 34
    }
   },
   {
    "t": 240,
-   "state": "722c2c72797c04ad",
-   "events": "94c84d541dacf2c4",
+   "state": "9b2c0eb4098253f9",
+   "events": "2cfcda82de709458",
    "counts": {
     "bush": 120,
-    "bunny": 173,
-    "bee": 26,
-    "shroom": 42,
-    "fox": 20
+    "bunny": 122,
+    "bee": 28,
+    "shroom": 44,
+    "fox": 28
    }
   }
  ]

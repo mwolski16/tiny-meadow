@@ -8,7 +8,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const DAY = 150;               // seconds per day
 const SEASON_LEN = DAY * 2;    // two days per season
 const YEAR = SEASON_LEN * 4;
-const CAP = 400;               // performance safety net only; crowding does the real limiting
+const CAP = 10000;             // performance safety net only (holds 60 fps up to here); crowding does the real limiting
 const M = 30;                  // world margin
 const SZ = 1.5;                // draw scale (also used for reach distances)
 const MATURE = { bunny: 35, fox: 60 };

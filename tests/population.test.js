@@ -121,11 +121,11 @@ test('mushrooms compost the fallen and fertilize nearby bushes', () => {
   assert.ok(w.S.ents.filter(e => e.type === 'shroom').length >= 2, 'mushrooms never spread');
 });
 
-test('crowding slows bunbun births long before the safety net', () => {
+test('crowding levels off bunbun births on its own', () => {
   const w = scenario({ seed: 1, season: 'spring', bushes: 30, bunnies: 20, ups: ['water', 'soil'] });
   let max = 0;
   sample(w, 15 * 60, 5, w => { max = Math.max(max, w.S.ents.length); });
-  assert.ok(max < Meadow.CAP * 0.8, `peaked at ${max} of ${Meadow.CAP}`);
+  assert.ok(max < 320, `peaked at ${max}`);
 });
 
 test('foxes spread out into territories', () => {
@@ -137,9 +137,15 @@ test('foxes spread out into territories', () => {
   assert.ok(spread() > before + 100, `average distance ${before.toFixed(0)} → ${spread().toFixed(0)}`);
 });
 
-test('the meadow never exceeds its creature cap', () => {
-  const w = scenario({ seed: 1, season: 'spring', bushes: 30, bunnies: 20, ups: ['water', 'soil'] });
-  let max = 0;
-  sample(w, 15 * 60, 5, w => { max = Math.max(max, w.S.ents.length); });
-  assert.ok(max <= Meadow.CAP, `peaked at ${max}`);
+test('a full meadow stops births and purchases at the safety net', () => {
+  const w = Meadow.create({ seed: 1, W: 1600, H: 1000, fixedSeason: 'spring' });
+  w.S.coins = 1e12;
+  let s = 1; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  while (w.S.ents.length < Meadow.CAP) {
+    const t = w.S.ents.length % 3 ? 'bunny' : 'bush', e = w.make(t, 40 + r() * 1520, 60 + r() * 900);
+    if (t === 'bunny') Object.assign(e, { hunger: 1, breedCd: 0 });
+  }
+  w.step(20);
+  assert.ok(w.S.ents.length <= Meadow.CAP, `${w.S.ents.length} creatures`);
+  assert.equal(w.buy('bunny'), null);
 });
